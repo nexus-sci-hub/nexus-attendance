@@ -1,0 +1,25 @@
+{
+  "name": "NEXUS Science Hub \u2014 Attendance Portal",
+  "short_name": "NEXUS Attend",
+  "description": "Mobile-friendly multi-user attendance portal for NEXUS Science Hub teachers.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#062347",
+  "theme_color": "#062347",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

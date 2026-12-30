@@ -1,0 +1,2299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEXUS Science Hub — Student Attendance Portal</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#062347" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="NEXUS Attend" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            nexusBlue: '#062347',
+            nexusNavy: '#0b1f3b',
+            nexusOrange: '#ff5500',
+            nexusAmber: '#ff9900',
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #f4f7fb;
+      color: #0f172a;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    .view-section {
+      display: none;
+      animation: fadeIn 0.2s ease-out;
+    }
+    .view-section.active {
+      display: block;
+    }
+
+    .admin-tab-panel {
+      display: none;
+      animation: fadeIn 0.18s ease-out;
+    }
+    .admin-tab-panel.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .nav-btn.active {
+      background-color: rgba(255, 85, 0, 0.18);
+      color: #ffffff;
+      border-bottom: 3px solid #ff5500;
+    }
+
+    /* One-tap attendance status pills */
+    .pill-btn {
+      transition: all 0.12s ease;
+    }
+    .pill-btn.active-P {
+      background-color: #16a34a;
+      color: #ffffff;
+      border-color: #15803d;
+      box-shadow: 0 2px 6px rgba(22, 163, 74, 0.25);
+    }
+    .pill-btn.active-A {
+      background-color: #dc2626;
+      color: #ffffff;
+      border-color: #b91c1c;
+      box-shadow: 0 2px 6px rgba(220, 38, 38, 0.25);
+    }
+    .pill-btn.active-L {
+      background-color: #ff9900;
+      color: #062347;
+      border-color: #d97706;
+      box-shadow: 0 2px 6px rgba(255, 153, 0, 0.25);
+    }
+
+    /* Toast notifications */
+    #toast-container {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .toast {
+      pointer-events: auto;
+      animation: slideIn 0.22s ease-out;
+    }
+    @keyframes slideIn {
+      from { transform: translateX(120%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+
+    /* Print-friendly A4 report layout */
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        font-size: 10.5pt;
+      }
+      .no-print,
+      header,
+      nav,
+      footer,
+      #toast-container,
+      .modal-backdrop {
+        display: none !important;
+      }
+      .print-only {
+        display: block !important;
+      }
+      #view-admin {
+        display: block !important;
+      }
+      .admin-tab-panel {
+        display: none !important;
+      }
+      #admin-tab-reports {
+        display: block !important;
+      }
+      main {
+        padding: 0 !important;
+        margin: 0 !important;
+        max-width: 100% !important;
+      }
+      .print-card {
+        border: none !important;
+        box-shadow: none !important;
+      }
+      table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+      }
+      th, td {
+        border: 1px solid #cbd5e1 !important;
+        padding: 6px 8px !important;
+        font-size: 9pt !important;
+      }
+      th {
+        background-color: #f1f5f9 !important;
+        color: #062347 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      @page {
+        size: A4 portrait;
+        margin: 14mm 12mm;
+      }
+    }
+    .print-only {
+      display: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ==================== GLOBAL INSTITUTIONAL HEADER ==================== -->
+  <header class="bg-gradient-to-r from-[#062347] via-[#0b1f3b] to-[#062347] text-white shadow-lg no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight leading-none text-white">
+              NEXUS Science Hub
+            </h1>
+            <span id="role-badge" class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#ff5500] text-white">
+              Portal Login
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-blue-100/90 mt-1 font-medium">
+            Panchbaga, Bankura &bull; CBSE Classes VI&ndash;XII
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <!-- Sync Status Pill -->
+          <button id="sync-status-btn" type="button" onclick="handleSyncPillClick()" title="Click to sync with cloud" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-blue-50 transition">
+            <span id="sync-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+            <span id="sync-text">Initializing...</span>
+          </button>
+
+          <!-- Live Date/Time -->
+          <div class="hidden sm:block text-right leading-tight px-3 py-1 rounded-xl bg-white/10 border border-white/10">
+            <div id="live-date" class="text-[11px] text-blue-100 font-medium">--</div>
+            <div id="live-time" class="text-xs font-bold text-[#ff9900] tabular-nums">--:--:--</div>
+          </div>
+
+          <!-- PWA Install App Button (shown automatically on supported browsers) -->
+          <button id="btn-install-app" type="button" onclick="installPWA()" class="hidden px-3 py-1.5 rounded-xl bg-[#ff5500] hover:bg-[#e04b00] text-xs font-bold text-white shadow-sm transition">
+            Install App
+          </button>
+
+          <!-- Logout / Switch Role Button -->
+          <button id="btn-header-logout" type="button" onclick="logoutToLanding()" class="hidden px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-semibold text-white transition">
+            Switch Role / Logout
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Admin Navigation Bar -->
+    <nav id="admin-nav" class="hidden bg-[#041933]/95 border-t border-white/10 overflow-x-auto">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center gap-1 min-w-max">
+        <button type="button" data-admin-tab="dashboard" class="nav-btn active px-4 py-3 text-xs sm:text-sm font-semibold text-blue-100 hover:text-white hover:bg-white/5 transition whitespace-nowrap">
+          Dashboard
+        </button>
+        <button type="button" data-admin-tab="students" class="nav-btn px-4 py-3 text-xs sm:text-sm font-semibold text-blue-100 hover:text-white hover:bg-white/5 transition whitespace-nowrap">
+          Student Directory
+        </button>
+        <button type="button" data-admin-tab="teachers" class="nav-btn px-4 py-3 text-xs sm:text-sm font-semibold text-blue-100 hover:text-white hover:bg-white/5 transition whitespace-nowrap">
+          Manage Teachers
+        </button>
+        <button type="button" data-admin-tab="reports" class="nav-btn px-4 py-3 text-xs sm:text-sm font-semibold text-blue-100 hover:text-white hover:bg-white/5 transition whitespace-nowrap">
+          Attendance History &amp; A4 Reports
+        </button>
+        <button type="button" data-admin-tab="backup" class="nav-btn px-4 py-3 text-xs sm:text-sm font-semibold text-blue-100 hover:text-white hover:bg-white/5 transition whitespace-nowrap">
+          Export &amp; Backup
+        </button>
+        <button type="button" data-admin-tab="cloud" class="nav-btn px-4 py-3 text-xs sm:text-sm font-semibold text-amber-200 hover:text-white hover:bg-white/5 transition whitespace-nowrap">
+          Cloud Backend Setup
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- ==================== PRINT-ONLY REPORT HEADER ==================== -->
+  <div class="print-only mb-4 pb-3 border-b-2 border-[#062347]">
+    <div class="flex items-start justify-between">
+      <div>
+        <h1 class="text-2xl font-extrabold text-[#062347]">NEXUS Science Hub</h1>
+        <p class="text-sm text-slate-700 font-medium">Panchbaga, Bankura, West Bengal &bull; CBSE Classes VI&ndash;XII</p>
+        <p class="text-xs font-semibold text-slate-600 mt-1">Official Attendance Summary Report</p>
+      </div>
+      <div class="text-right text-xs text-slate-600">
+        <div>Printed: <span id="print-date-stamp"></span></div>
+        <div id="print-filter-summary" class="font-medium mt-0.5"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN CONTAINER ==================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- ================================================================ -->
+    <!-- VIEW 1: LANDING / ROLE SELECTION LOGIN GATE                      -->
+    <!-- ================================================================ -->
+    <section id="view-landing" class="view-section active">
+      <div class="max-w-4xl mx-auto py-4 sm:py-8 space-y-8">
+        <div class="text-center space-y-2">
+          <span class="inline-block px-3 py-1 rounded-full bg-[#ff5500]/10 text-[#ff5500] text-xs font-bold uppercase tracking-wider">
+            Multi-User Attendance Portal
+          </span>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-[#062347]">
+            Choose Your Portal
+          </h2>
+          <p class="text-sm text-slate-600 max-w-xl mx-auto">
+            Mark attendance from any smartphone, tablet, or laptop. Connect your free Google Sheets backend once in Admin &rarr; Cloud Backend Setup so all teachers share live data.
+          </p>
+        </div>
+
+        <div id="landing-cloud-banner" class="hidden max-w-2xl mx-auto rounded-2xl border px-4 py-3 text-xs sm:text-sm flex items-center justify-between gap-3">
+          <span id="landing-cloud-banner-text" class="font-medium"></span>
+          <button type="button" onclick="syncFromCloud(true)" class="shrink-0 px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-xs font-bold text-[#062347]">
+            Refresh Data
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <!-- TEACHER PORTAL CARD -->
+          <div class="bg-white border-2 border-slate-200 hover:border-[#ff5500] rounded-2xl p-6 shadow-sm transition flex flex-col justify-between">
+            <div class="space-y-4">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">
+                  Classroom Use
+                </span>
+                <span class="text-xs font-semibold text-slate-400">Mobile-Friendly</span>
+              </div>
+              <div>
+                <h3 class="text-xl font-extrabold text-[#062347]">Teacher Portal</h3>
+                <p class="text-sm text-slate-600 mt-1">
+                  Quick one-tap Present / Absent / Late marking for CBSE Classes VI&ndash;XII with automatic teacher &amp; subject attribution.
+                </p>
+              </div>
+
+              <div class="space-y-3 pt-2 border-t border-slate-100">
+                <div>
+                  <label for="login-teacher-select" class="block text-xs font-semibold text-slate-600 mb-1">Select Teacher Profile</label>
+                  <select id="login-teacher-select" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-medium bg-white focus:outline-none focus:ring-2 focus:ring-[#ff5500]">
+                    <option value="">Loading teachers...</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="login-teacher-pin" class="block text-xs font-semibold text-slate-600 mb-1">Teacher PIN</label>
+                  <input type="password" id="login-teacher-pin" inputmode="numeric" placeholder="Enter 4-digit PIN (default: 1234)" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#ff5500]" />
+                </div>
+              </div>
+            </div>
+
+            <button type="button" onclick="loginAsTeacher()" class="mt-5 w-full py-3 rounded-xl bg-[#ff5500] hover:bg-[#e04b00] text-white text-sm font-bold shadow-sm transition">
+              Enter Teacher Portal
+            </button>
+          </div>
+
+          <!-- ADMIN PORTAL CARD -->
+          <div class="bg-white border-2 border-slate-200 hover:border-[#062347] rounded-2xl p-6 shadow-sm transition flex flex-col justify-between">
+            <div class="space-y-4">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#062347]/10 text-[#062347]">
+                  Management Console
+                </span>
+                <span class="text-xs font-semibold text-slate-400">Full Oversight</span>
+              </div>
+              <div>
+                <h3 class="text-xl font-extrabold text-[#062347]">Admin Portal</h3>
+                <p class="text-sm text-slate-600 mt-1">
+                  Live KPI dashboard, Class VI&ndash;XII analytics, student directory, teacher accounts, A4 printable reports, and free cloud backend setup.
+                </p>
+              </div>
+
+              <div class="space-y-3 pt-2 border-t border-slate-100">
+                <div>
+                  <label for="login-admin-pin" class="block text-xs font-semibold text-slate-600 mb-1">Admin Passcode / PIN</label>
+                  <input type="password" id="login-admin-pin" inputmode="numeric" placeholder="Enter Admin PIN (default: 2026)" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#062347]" />
+                </div>
+                <p class="text-xs text-slate-500">
+                  Demo PINs &mdash; Teacher: <strong class="text-slate-700">1234</strong> &bull; Admin: <strong class="text-slate-700">2026</strong>
+                </p>
+              </div>
+            </div>
+
+            <button type="button" onclick="loginAsAdmin()" class="mt-5 w-full py-3 rounded-xl bg-[#062347] hover:bg-[#0b1f3b] text-white text-sm font-bold shadow-sm transition">
+              Enter Admin Portal
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- VIEW 2: TEACHER PORTAL (MOBILE-FRIENDLY)                         -->
+    <!-- ================================================================ -->
+    <section id="view-teacher" class="view-section space-y-5">
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-[#ff5500]">Logged in as Teacher</div>
+          <h2 id="teacher-welcome-name" class="text-lg sm:text-xl font-extrabold text-[#062347]">Teacher Name</h2>
+          <p id="teacher-welcome-meta" class="text-xs text-slate-500 mt-0.5">Subject &bull; Assigned Classes</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="syncFromCloud(true)" class="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition">
+            Sync Latest
+          </button>
+          <button type="button" onclick="scrollToRecentSubmissions()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+            My Recent Submissions
+          </button>
+          <button type="button" onclick="logoutToLanding()" class="px-3.5 py-2 rounded-xl bg-[#062347] hover:bg-[#0b1f3b] text-white text-xs font-bold transition">
+            Switch / Logout
+          </button>
+        </div>
+      </div>
+
+      <!-- Classroom Controls -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <label for="t-class" class="block text-xs font-semibold text-slate-600 mb-1">Class (VI&ndash;XII)</label>
+            <select id="t-class" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-[#ff5500]"></select>
+          </div>
+          <div>
+            <label for="t-date" class="block text-xs font-semibold text-slate-600 mb-1">Date</label>
+            <input type="date" id="t-date" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#ff5500]" />
+          </div>
+          <div>
+            <label for="t-subject" class="block text-xs font-semibold text-slate-600 mb-1">Subject / Period</label>
+            <input type="text" id="t-subject" placeholder="e.g. Physics — Period 2" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#ff5500]" />
+          </div>
+          <div>
+            <label for="t-search" class="block text-xs font-semibold text-slate-600 mb-1">Find Student</label>
+            <input type="text" id="t-search" placeholder="Name or Roll No..." class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#ff5500]" />
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-3 border-t border-slate-100">
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="teacherBulkMark('P')" class="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition">
+              Mark All Present
+            </button>
+            <button type="button" onclick="teacherBulkMark('A')" class="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold transition">
+              Mark All Absent
+            </button>
+            <span id="t-summary-pill" class="text-xs font-medium text-slate-500 ml-1">0 students</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="t-pending-badge" class="hidden text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">0 unsynced</span>
+            <button type="button" onclick="teacherSaveAllToCloud()" class="px-5 py-2.5 rounded-xl bg-[#ff5500] hover:bg-[#e04b00] text-white text-sm font-bold shadow-sm transition">
+              Save &amp; Sync Now
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Student Attendance Cards -->
+      <div id="t-student-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      <div id="t-empty-state" class="hidden bg-white border border-slate-200 rounded-2xl p-10 text-center text-sm text-slate-500">
+        No students found in this class yet. Ask Admin to add students to Class <span id="t-empty-class"></span>.
+      </div>
+
+      <!-- Recent Submissions -->
+      <div id="teacher-recent-section" class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-base font-bold text-[#062347]">My Recent Submissions</h3>
+            <p class="text-xs text-slate-500">Automatically attributed with your name, subject, and timestamp.</p>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse min-w-[600px]">
+            <thead>
+              <tr class="bg-slate-100 text-slate-600 text-xs uppercase tracking-wider">
+                <th class="py-2.5 px-3 font-semibold">Date</th>
+                <th class="py-2.5 px-3 font-semibold">Student</th>
+                <th class="py-2.5 px-3 font-semibold">Class</th>
+                <th class="py-2.5 px-3 font-semibold">Subject</th>
+                <th class="py-2.5 px-3 font-semibold">Status</th>
+                <th class="py-2.5 px-3 font-semibold">Updated</th>
+              </tr>
+            </thead>
+            <tbody id="t-recent-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+          </table>
+        </div>
+        <div id="t-recent-empty" class="hidden py-6 text-center text-xs text-slate-500">
+          No submissions attributed to your profile yet. Mark attendance above to save.
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- VIEW 3: ADMIN PORTAL                                             -->
+    <!-- ================================================================ -->
+    <section id="view-admin" class="view-section space-y-5">
+
+      <!-- ---- TAB: DASHBOARD ---- -->
+      <div id="admin-tab-dashboard" class="admin-tab-panel active space-y-5">
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-extrabold text-[#062347]">Admin Dashboard</h2>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Overview for <span id="admin-today-label" class="font-semibold text-slate-700">today</span>. <span id="admin-mode-label"></span></p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="openStudentModal()" class="px-3.5 py-2 rounded-xl bg-[#ff5500] hover:bg-[#e04b00] text-white text-xs font-bold transition">+ Add Student</button>
+            <button type="button" onclick="openTeacherModal()" class="px-3.5 py-2 rounded-xl bg-[#062347] hover:bg-[#0b1f3b] text-white text-xs font-bold transition">+ Add Teacher</button>
+            <button type="button" onclick="switchAdminTab('cloud')" class="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold transition">Cloud Setup</button>
+            <button type="button" onclick="exportCSVReport()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">Export CSV</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+          <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+            <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Students</div>
+            <div id="kpi-total-students" class="text-3xl font-extrabold text-[#062347] mt-1.5 tabular-nums">0</div>
+            <div class="text-xs text-slate-500 mt-1">Classes VI&ndash;XII</div>
+          </div>
+          <div class="bg-white border border-emerald-200 rounded-2xl p-4 shadow-sm">
+            <div class="text-xs font-semibold uppercase tracking-wider text-emerald-700">Today's Present %</div>
+            <div id="kpi-today-pct" class="text-3xl font-extrabold text-emerald-700 mt-1.5 tabular-nums">0%</div>
+            <div id="kpi-today-pct-note" class="text-xs text-slate-500 mt-1">0 marked today</div>
+          </div>
+          <div class="bg-white border border-red-200 rounded-2xl p-4 shadow-sm">
+            <div class="text-xs font-semibold uppercase tracking-wider text-red-700">Absent Today</div>
+            <div id="kpi-absent-today" class="text-3xl font-extrabold text-red-600 mt-1.5 tabular-nums">0</div>
+            <div class="text-xs text-slate-500 mt-1">Needs follow-up</div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+            <div class="text-xs font-semibold uppercase tracking-wider text-[#062347]">Total Teachers</div>
+            <div id="kpi-total-teachers" class="text-3xl font-extrabold text-[#062347] mt-1.5 tabular-nums">0</div>
+            <div class="text-xs text-slate-500 mt-1">Authorized accounts</div>
+          </div>
+          <div class="col-span-2 lg:col-span-1 bg-gradient-to-br from-[#062347] to-[#0b1f3b] text-white rounded-2xl p-4 shadow-sm">
+            <div class="text-xs font-semibold uppercase tracking-wider text-amber-300">Low Attendance (&lt;75%)</div>
+            <div id="kpi-low-alerts" class="text-3xl font-extrabold text-white mt-1.5 tabular-nums">0</div>
+            <div class="text-xs text-blue-200 mt-1">Active student alerts</div>
+          </div>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-base font-bold text-[#062347]">Class-Wise Live Breakdown (Classes VI&ndash;XII)</h3>
+              <p class="text-xs text-slate-500">Click any class card to jump directly into its attendance report.</p>
+            </div>
+            <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">Today's Snapshot</span>
+          </div>
+          <div id="admin-class-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3"></div>
+        </div>
+      </div>
+
+      <!-- ---- TAB: STUDENT DIRECTORY ---- -->
+      <div id="admin-tab-students" class="admin-tab-panel space-y-4">
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+          <div class="flex flex-col sm:flex-row gap-3 flex-1">
+            <input type="text" id="a-stu-search" placeholder="Search roll no, name, batch, phone..." class="w-full sm:max-w-xs rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#ff5500]" />
+            <select id="a-stu-class-filter" class="w-full sm:w-48 rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium bg-white focus:outline-none focus:ring-2 focus:ring-[#ff5500]"></select>
+          </div>
+          <button type="button" onclick="openStudentModal()" class="px-4 py-2.5 rounded-xl bg-[#ff5500] hover:bg-[#e04b00] text-white text-sm font-bold shadow-sm transition">
+            + Add New Student
+          </button>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[700px]">
+              <thead>
+                <tr class="bg-[#062347] text-white text-xs uppercase tracking-wider">
+                  <th class="py-3.5 px-4 font-semibold">Roll No.</th>
+                  <th class="py-3.5 px-4 font-semibold">Student Name</th>
+                  <th class="py-3.5 px-4 font-semibold">Class</th>
+                  <th class="py-3.5 px-4 font-semibold">Section / Batch</th>
+                  <th class="py-3.5 px-4 font-semibold">Guardian Phone</th>
+                  <th class="py-3.5 px-4 font-semibold text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="a-stu-tbody" class="divide-y divide-slate-100 text-sm"></tbody>
+            </table>
+          </div>
+          <div id="a-stu-empty" class="hidden py-10 text-center text-sm text-slate-500">No students match your filter.</div>
+        </div>
+      </div>
+
+      <!-- ---- TAB: MANAGE TEACHERS ---- -->
+      <div id="admin-tab-teachers" class="admin-tab-panel space-y-4">
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h3 class="text-base font-bold text-[#062347]">Authorized Teachers</h3>
+            <p class="text-xs text-slate-500">Teachers added here appear in the Teacher Portal login across all connected devices.</p>
+          </div>
+          <button type="button" onclick="openTeacherModal()" class="px-4 py-2.5 rounded-xl bg-[#ff5500] hover:bg-[#e04b00] text-white text-sm font-bold shadow-sm transition">
+            + Add Teacher
+          </button>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[680px]">
+              <thead>
+                <tr class="bg-[#062347] text-white text-xs uppercase tracking-wider">
+                  <th class="py-3.5 px-4 font-semibold">Teacher Name</th>
+                  <th class="py-3.5 px-4 font-semibold">Subject</th>
+                  <th class="py-3.5 px-4 font-semibold">Assigned Classes</th>
+                  <th class="py-3.5 px-4 font-semibold">Email</th>
+                  <th class="py-3.5 px-4 font-semibold">PIN</th>
+                  <th class="py-3.5 px-4 font-semibold text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="a-teach-tbody" class="divide-y divide-slate-100 text-sm"></tbody>
+            </table>
+          </div>
+          <div id="a-teach-empty" class="hidden py-10 text-center text-sm text-slate-500">No teachers configured yet.</div>
+        </div>
+      </div>
+
+      <!-- ---- TAB: HISTORY & A4 REPORTS ---- -->
+      <div id="admin-tab-reports" class="admin-tab-panel space-y-4">
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm no-print space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div>
+              <label for="rep-class" class="block text-xs font-semibold text-slate-600 mb-1">Class</label>
+              <select id="rep-class" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium bg-white focus:outline-none focus:ring-2 focus:ring-[#ff5500]"></select>
+            </div>
+            <div>
+              <label for="rep-student" class="block text-xs font-semibold text-slate-600 mb-1">Student</label>
+              <select id="rep-student" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium bg-white focus:outline-none focus:ring-2 focus:ring-[#ff5500]">
+                <option value="ALL">All Students</option>
+              </select>
+            </div>
+            <div>
+              <label for="rep-teacher" class="block text-xs font-semibold text-slate-600 mb-1">Marked By Teacher</label>
+              <select id="rep-teacher" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium bg-white focus:outline-none focus:ring-2 focus:ring-[#ff5500]">
+                <option value="ALL">All Teachers</option>
+              </select>
+            </div>
+            <div>
+              <label for="rep-from" class="block text-xs font-semibold text-slate-600 mb-1">From Date</label>
+              <input type="date" id="rep-from" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#ff5500]" />
+            </div>
+            <div>
+              <label for="rep-to" class="block text-xs font-semibold text-slate-600 mb-1">To Date</label>
+              <input type="date" id="rep-to" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#ff5500]" />
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
+            <span class="text-xs text-slate-500">Rows below <strong class="text-red-600">75%</strong> attendance are highlighted in red for guardian follow-up.</span>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="exportCSVReport()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+                Export CSV Report
+              </button>
+              <button type="button" onclick="printA4Report()" class="px-4 py-2 rounded-xl bg-[#062347] hover:bg-[#0b1f3b] text-white text-xs font-bold shadow-sm transition">
+                Print A4 Report
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden print-card">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[700px]">
+              <thead>
+                <tr class="bg-[#062347] text-white text-xs uppercase tracking-wider">
+                  <th class="py-3.5 px-4 font-semibold">Roll No.</th>
+                  <th class="py-3.5 px-4 font-semibold">Student Name</th>
+                  <th class="py-3.5 px-4 font-semibold">Class</th>
+                  <th class="py-3.5 px-4 font-semibold text-center">Held</th>
+                  <th class="py-3.5 px-4 font-semibold text-center">Present</th>
+                  <th class="py-3.5 px-4 font-semibold text-center">Absent</th>
+                  <th class="py-3.5 px-4 font-semibold text-center">Late</th>
+                  <th class="py-3.5 px-4 font-semibold text-right">Attendance %</th>
+                </tr>
+              </thead>
+              <tbody id="rep-tbody" class="divide-y divide-slate-100 text-sm"></tbody>
+            </table>
+          </div>
+          <div id="rep-empty" class="hidden py-10 text-center text-sm text-slate-500">No attendance records match the selected filters.</div>
+        </div>
+      </div>
+
+      <!-- ---- TAB: EXPORT & BACKUP ---- -->
+      <div id="admin-tab-backup" class="admin-tab-panel space-y-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+            <h3 class="text-base font-bold text-[#062347]">Data Summary &amp; Exports</h3>
+            <p class="text-xs text-slate-500 leading-relaxed">
+              Changes always save locally on this device and automatically sync to your connected Google Sheets backend when online. Download offline CSV reports or full JSON backups anytime.
+            </p>
+            <div class="grid grid-cols-3 gap-3 text-center">
+              <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
+                <div id="bk-students" class="text-xl font-extrabold text-[#062347]">0</div>
+                <div class="text-[11px] text-slate-500 font-medium">Students</div>
+              </div>
+              <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
+                <div id="bk-teachers" class="text-xl font-extrabold text-[#062347]">0</div>
+                <div class="text-[11px] text-slate-500 font-medium">Teachers</div>
+              </div>
+              <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
+                <div id="bk-records" class="text-xl font-extrabold text-[#ff5500]">0</div>
+                <div class="text-[11px] text-slate-500 font-medium">Logs</div>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-2.5 pt-1">
+              <button type="button" onclick="exportCSVReport()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
+                Download CSV Report
+              </button>
+              <button type="button" onclick="exportJSONBackup()" class="px-4 py-2.5 rounded-xl bg-[#062347] hover:bg-[#0b1f3b] text-white text-sm font-semibold shadow-sm transition">
+                Download JSON Backup
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+            <h3 class="text-base font-bold text-[#062347]">Restore JSON Backup</h3>
+            <p class="text-xs text-slate-500 leading-relaxed">
+              Upload a previously exported <code class="font-semibold text-slate-700">.json</code> backup file to restore students, teachers, and attendance entries locally and push them to your connected cloud backend.
+            </p>
+            <div class="flex flex-wrap items-center gap-3 pt-2">
+              <label class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#ff5500] hover:bg-[#e04b00] text-white text-sm font-bold shadow-sm transition cursor-pointer">
+                Import JSON Backup
+                <input type="file" id="import-json-input" accept=".json,application/json" class="hidden" />
+              </label>
+              <button type="button" onclick="confirmResetLocal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-red-50 text-slate-700 hover:text-red-700 text-xs font-bold border border-slate-200 transition">
+                Reset Demo Data
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ---- TAB: FREE CLOUD BACKEND SETUP (GOOGLE SHEETS) ---- -->
+      <div id="admin-tab-cloud" class="admin-tab-panel space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-5">
+          <!-- Left: Connection & Settings -->
+          <div class="lg:col-span-3 space-y-5">
+            <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <span class="inline-block px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold uppercase tracking-wider mb-1.5">
+                    100% Free &bull; No Credit Card
+                  </span>
+                  <h3 class="text-lg font-extrabold text-[#062347]">Google Sheets Multi-User Backend</h3>
+                  <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+                    Connect one free Google Sheet to store all students, teachers, and attendance logs in real time. Every teacher uses the same portal URL from their phone or laptop and sees shared updates automatically.
+                  </p>
+                </div>
+                <span id="cloud-card-badge" class="shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">
+                  Local Only
+                </span>
+              </div>
+
+              <div class="space-y-3 pt-2 border-t border-slate-100">
+                <div>
+                  <label for="cloud-api-url" class="block text-xs font-semibold text-slate-700 mb-1">Google Apps Script Web App URL</label>
+                  <input type="url" id="cloud-api-url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono text-xs focus:outline-none focus:ring-2 focus:ring-[#ff5500]" />
+                  <p class="text-[11px] text-slate-500 mt-1">Paste the deployed <code class="font-semibold">/exec</code> URL from Google Apps Script. Saved automatically on this device.</p>
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" onclick="saveAndConnectCloud()" class="px-4 py-2.5 rounded-xl bg-[#ff5500] hover:bg-[#e04b00] text-white text-xs sm:text-sm font-bold shadow-sm transition">
+                    Save &amp; Connect
+                  </button>
+                  <button type="button" onclick="pushAllLocalToCloud()" class="px-4 py-2.5 rounded-xl bg-[#062347] hover:bg-[#0b1f3b] text-white text-xs sm:text-sm font-bold shadow-sm transition">
+                    Push All Local Data to Sheet
+                  </button>
+                  <button type="button" onclick="syncFromCloud(true)" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+                    Pull Latest from Sheet
+                  </button>
+                  <button type="button" onclick="disconnectCloud()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                    Disconnect
+                  </button>
+                </div>
+
+                <div id="cloud-status-box" class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs text-slate-600 space-y-1">
+                  <div><strong>Last Sync:</strong> <span id="cloud-last-sync">Never</span></div>
+                  <div><strong>Pending Queue:</strong> <span id="cloud-pending-count">0</span> offline changes</div>
+                  <div><strong>Auto-Refresh:</strong> Every 20 seconds when connected</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Share Link & Admin PIN -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+                <h4 class="text-sm font-bold text-[#062347]">Share Ready-to-Use Teacher Link</h4>
+                <p class="text-xs text-slate-500 leading-relaxed">
+                  Once connected and hosted (e.g. GitHub Pages or Netlify), share this link with teachers so the portal auto-connects to your Google Sheet on their phones.
+                </p>
+                <button type="button" onclick="copyShareableTeacherLink()" class="w-full py-2.5 rounded-xl bg-[#062347] hover:bg-[#0b1f3b] text-white text-xs font-bold transition">
+                  Copy Teacher Link
+                </button>
+              </div>
+
+              <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+                <h4 class="text-sm font-bold text-[#062347]">Admin Passcode / PIN</h4>
+                <p class="text-xs text-slate-500 leading-relaxed">
+                  Change the default <strong class="text-slate-700">2026</strong> PIN. When connected to Google Sheets, the new PIN syncs across admin devices too.
+                </p>
+                <div class="flex gap-2">
+                  <input type="text" id="settings-admin-pin" inputmode="numeric" placeholder="New Admin PIN" class="flex-1 min-w-0 rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#ff5500]" />
+                  <button type="button" onclick="updateAdminPin()" class="shrink-0 px-4 py-2 rounded-xl bg-[#ff5500] hover:bg-[#e04b00] text-white text-xs font-bold transition">
+                    Save PIN
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: 4-Step Setup Guide + Copyable Code.gs -->
+          <div class="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+            <h3 class="text-base font-bold text-[#062347]">2-Minute Free Setup Guide</h3>
+            <ol class="text-xs text-slate-600 space-y-2.5 list-decimal list-inside leading-relaxed">
+              <li>Create a new blank Google Sheet at <strong class="text-slate-800">sheets.new</strong>.</li>
+              <li>Open <strong class="text-slate-800">Extensions &rarr; Apps Script</strong>, delete the starter code, and paste the backend script below.</li>
+              <li>Click <strong class="text-slate-800">Deploy &rarr; New deployment &rarr; Web app</strong>. Set <em>Execute as</em>: <strong>Me</strong>, and <em>Who has access</em>: <strong>Anyone</strong>.</li>
+              <li>Copy the generated <code class="font-semibold text-slate-800">/exec</code> URL, paste it on the left, and click <strong class="text-slate-800">Save &amp; Connect</strong>. Then click <strong class="text-slate-800">Push All Local Data</strong> once to initialize the tabs.</li>
+            </ol>
+
+            <div class="pt-2 border-t border-slate-100 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-[#062347]">Backend Script (Code.gs)</span>
+                <div class="flex gap-1.5">
+                  <button type="button" onclick="copyAppsScriptCode()" class="px-2.5 py-1 rounded-lg bg-[#062347] hover:bg-[#0b1f3b] text-white text-[11px] font-bold transition">
+                    Copy Code
+                  </button>
+                  <button type="button" onclick="downloadAppsScriptCode()" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition">
+                    Download .gs
+                  </button>
+                </div>
+              </div>
+              <pre id="gas-code-preview" class="bg-slate-900 text-emerald-300 rounded-xl p-3 text-[10.5px] leading-relaxed overflow-auto max-h-72 font-mono"></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== FOOTER ==================== -->
+  <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-500 no-print">
+    &copy; <span id="footer-year"></span> <strong class="text-[#062347]">NEXUS Science Hub</strong>, Panchbaga, Bankura, West Bengal &bull; CBSE Classes VI&ndash;XII
+  </footer>
+
+  <!-- ==================== STUDENT MODAL ==================== -->
+  <div id="student-modal" class="modal-backdrop hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
+      <div class="bg-[#062347] text-white px-5 py-4 flex items-center justify-between">
+        <h3 id="student-modal-title" class="font-bold text-base">Add Student</h3>
+        <button type="button" onclick="closeStudentModal()" class="text-blue-200 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <form id="student-form" class="p-5 space-y-4">
+        <input type="hidden" id="stu-id" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="stu-roll" class="block text-xs font-semibold text-slate-600 mb-1">Roll No. *</label>
+            <input type="text" id="stu-roll" required placeholder="e.g. NX-1001" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#ff5500]" />
+          </div>
+          <div>
+            <label for="stu-class" class="block text-xs font-semibold text-slate-600 mb-1">Class (VI&ndash;XII) *</label>
+            <select id="stu-class" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#ff5500]"></select>
+          </div>
+        </div>
+        <div>
+          <label for="stu-name" class="block text-xs font-semibold text-slate-600 mb-1">Full Name *</label>
+          <input type="text" id="stu-name" required placeholder="Student full name" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#ff5500]" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="stu-batch" class="block text-xs font-semibold text-slate-600 mb-1">Section / Batch</label>
+            <input type="text" id="stu-batch" placeholder="e.g. Science A" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#ff5500]" />
+          </div>
+          <div>
+            <label for="stu-phone" class="block text-xs font-semibold text-slate-600 mb-1">Guardian Phone</label>
+            <input type="tel" id="stu-phone" placeholder="10-digit mobile" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#ff5500]" />
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeStudentModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-[#ff5500] hover:bg-[#e04b00] text-white text-sm font-bold shadow-sm">Save Student</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== TEACHER MODAL ==================== -->
+  <div id="teacher-modal" class="modal-backdrop hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
+      <div class="bg-[#062347] text-white px-5 py-4 flex items-center justify-between">
+        <h3 id="teacher-modal-title" class="font-bold text-base">Add Teacher</h3>
+        <button type="button" onclick="closeTeacherModal()" class="text-blue-200 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <form id="teacher-form" class="p-5 space-y-4">
+        <input type="hidden" id="teach-id" />
+        <div>
+          <label for="teach-name" class="block text-xs font-semibold text-slate-600 mb-1">Teacher Name *</label>
+          <input type="text" id="teach-name" required placeholder="e.g. Shuvadip Ganguli" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#ff5500]" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="teach-subject" class="block text-xs font-semibold text-slate-600 mb-1">Subject *</label>
+            <input type="text" id="teach-subject" required placeholder="e.g. Physics" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#ff5500]" />
+          </div>
+          <div>
+            <label for="teach-pin" class="block text-xs font-semibold text-slate-600 mb-1">Login PIN *</label>
+            <input type="text" id="teach-pin" required inputmode="numeric" placeholder="e.g. 1234" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#ff5500]" />
+          </div>
+        </div>
+        <div>
+          <label for="teach-email" class="block text-xs font-semibold text-slate-600 mb-1">Email</label>
+          <input type="email" id="teach-email" placeholder="teacher@nexussciencehub.edu.in" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#ff5500]" />
+        </div>
+        <div>
+          <label for="teach-classes" class="block text-xs font-semibold text-slate-600 mb-1">Assigned Classes (comma-separated)</label>
+          <input type="text" id="teach-classes" placeholder="IX, X, XI, XII" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#ff5500]" />
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeTeacherModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-[#ff5500] hover:bg-[#e04b00] text-white text-sm font-bold shadow-sm">Save Teacher</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== CONFIRM MODAL ==================== -->
+  <div id="confirm-modal" class="modal-backdrop hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden border border-slate-200">
+      <div class="bg-red-600 text-white px-5 py-4">
+        <h3 id="confirm-modal-title" class="font-bold text-base">Confirm Action</h3>
+      </div>
+      <div class="p-5 space-y-4">
+        <p id="confirm-modal-message" class="text-sm text-slate-700"></p>
+        <div class="flex items-center justify-end gap-2">
+          <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">Cancel</button>
+          <button type="button" id="confirm-modal-btn" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-bold">Confirm</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container"></div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURATION (Optional: paste your deployed Google Apps Script URL here
+    // if you want every visitor to auto-connect without using a ?api= link)
+    // =========================================================================
+    const DEFAULT_CLOUD_API_URL = 'https://script.google.com/macros/s/AKfycbyVYAWhzltoTkXO_53nshPIh-toGWD4P1q4YGdehTAj9bz12VOTjVmBuCl9XIkE/exec';
+
+    // Strict CBSE Classes VI to XII (NO Class V)
+    const CLASSES = ['VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+    const STORAGE_KEY = 'nexus_attendance_portal_v2';
+    const AUTO_POLL_MS = 20000;
+
+    // Free multi-user Google Apps Script backend source (copyable in Admin > Cloud Backend Setup)
+    const GOOGLE_APPS_SCRIPT_CODE = `// NEXUS Science Hub — Free Multi-User Attendance Backend (Google Sheets)
+// 1. Open sheets.new -> Extensions -> Apps Script -> paste this code
+// 2. Deploy -> New deployment -> Web app
+//    Execute as: Me | Who has access: Anyone
+// 3. Copy the /exec URL into Admin -> Cloud Backend Setup
+
+const SHEETS = {
+  students: ['id', 'roll', 'name', 'className', 'batch', 'phone'],
+  teachers: ['id', 'name', 'subject', 'classes', 'email', 'pin'],
+  attendance: ['id', 'date', 'studentId', 'status', 'remark', 'markedBy', 'teacherName', 'subject', 'updatedAt'],
+  settings: ['key', 'value']
+};
+
+function getOrCreateSheet(name) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(name);
+  if (!sheet) {
+    sheet = ss.insertSheet(name);
+    sheet.appendRow(SHEETS[name]);
+    sheet.getRange(1, 1, 1, SHEETS[name].length).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function readSheet(name) {
+  const sheet = getOrCreateSheet(name);
+  const values = sheet.getDataRange().getValues();
+  if (values.length <= 1) return [];
+  const headers = values[0];
+  return values.slice(1)
+    .filter(row => row[0] !== '' && row[0] !== null)
+    .map(row => {
+      const obj = {};
+      headers.forEach((h, i) => {
+        const val = row[i];
+        obj[h] = val instanceof Date ? Utilities.formatDate(val, ssTz(), h === 'date' ? 'yyyy-MM-dd' : "yyyy-MM-dd'T'HH:mm:ss'Z'") : String(val ?? '');
+      });
+      return obj;
+    });
+}
+
+function ssTz() {
+  return SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone() || 'Asia/Kolkata';
+}
+
+function upsertRows(name, rows) {
+  if (!Array.isArray(rows) || rows.length === 0) return;
+  const sheet = getOrCreateSheet(name);
+  const headers = SHEETS[name];
+  const existing = sheet.getDataRange().getValues();
+  const rowMap = {};
+  for (let r = 1; r < existing.length; r++) {
+    rowMap[String(existing[r][0])] = r + 1;
+  }
+  const toAppend = [];
+  rows.forEach(item => {
+    const key = String(item[headers[0]] || '');
+    if (!key) return;
+    const rowVals = headers.map(h => item[h] !== undefined && item[h] !== null ? String(item[h]) : '');
+    if (rowMap[key]) {
+      sheet.getRange(rowMap[key], 1, 1, headers.length).setValues([rowVals]);
+    } else {
+      toAppend.push(rowVals);
+    }
+  });
+  if (toAppend.length > 0) {
+    sheet.getRange(sheet.getLastRow() + 1, 1, toAppend.length, headers.length).setValues(toAppend);
+  }
+}
+
+function deleteById(name, id) {
+  const sheet = getOrCreateSheet(name);
+  const values = sheet.getDataRange().getValues();
+  for (let r = values.length - 1; r >= 1; r--) {
+    if (String(values[r][0]) === String(id)) {
+      sheet.deleteRow(r + 1);
+    }
+  }
+}
+
+function jsonOut(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet(e) {
+  try {
+    const action = (e && e.parameter && e.parameter.action) || 'getAll';
+    if (action === 'ping') {
+      return jsonOut({ ok: true, time: new Date().toISOString() });
+    }
+    const settingsRows = readSheet('settings');
+    const settings = {};
+    settingsRows.forEach(r => { settings[r.key] = r.value; });
+    return jsonOut({
+      ok: true,
+      students: readSheet('students'),
+      teachers: readSheet('teachers'),
+      attendance: readSheet('attendance'),
+      settings: settings,
+      serverTime: new Date().toISOString()
+    });
+  } catch (err) {
+    return jsonOut({ ok: false, error: String(err) });
+  }
+}
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const body = JSON.parse(e.postData.contents || '{}');
+    const action = body.action || '';
+    if (action === 'syncBatch') {
+      const ops = Array.isArray(body.ops) ? body.ops : [];
+      ops.forEach(op => {
+        if (op.type === 'upsert' && SHEETS[op.table] && op.data) {
+          upsertRows(op.table, [op.data]);
+        } else if (op.type === 'delete' && SHEETS[op.table] && op.id) {
+          deleteById(op.table, op.id);
+        }
+      });
+      return jsonOut({ ok: true, processed: ops.length, serverTime: new Date().toISOString() });
+    }
+    if (action === 'replaceAll') {
+      if (Array.isArray(body.students)) upsertRows('students', body.students);
+      if (Array.isArray(body.teachers)) upsertRows('teachers', body.teachers);
+      if (Array.isArray(body.attendance)) upsertRows('attendance', body.attendance);
+      if (body.settings && typeof body.settings === 'object') {
+        const sRows = Object.keys(body.settings).map(k => ({ key: k, value: String(body.settings[k]) }));
+        upsertRows('settings', sRows);
+      }
+      return jsonOut({ ok: true, serverTime: new Date().toISOString() });
+    }
+    return jsonOut({ ok: false, error: 'Unknown action: ' + action });
+  } catch (err) {
+    return jsonOut({ ok: false, error: String(err) });
+  } finally {
+    lock.releaseLock();
+  }
+}`;
+
+    // ---------- STATE ----------
+    let studentsList = [];
+    let teachersList = [];
+    let attendanceLogs = [];
+    let settings = { adminPin: '2026' };
+    let cloudApiUrl = '';
+    let pendingOps = []; // Queue of { type: 'upsert'|'delete', table, data?, id? }
+    let lastSyncISO = null;
+    let isSyncing = false;
+    let pollTimer = null;
+
+    let activeRole = null; // 'teacher' | 'admin' | null
+    let activeTeacher = null;
+    let confirmCallback = null;
+
+    // ---------- HELPERS ----------
+    function getTodayISO() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+
+    function escapeHTML(str) {
+      return String(str ?? '').replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-[#062347] text-white border-l-4 border-emerald-400',
+        error: 'bg-red-700 text-white border-l-4 border-amber-300',
+        info: 'bg-[#0b1f3b] text-white border-l-4 border-[#ff9900]',
+      };
+      const el = document.createElement('div');
+      el.className = `toast px-4 py-3 rounded-xl shadow-lg text-sm font-medium max-w-xs ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateX(120%)';
+        el.style.transition = 'all 0.2s ease-in';
+        setTimeout(() => el.remove(), 220);
+      }, 3000);
+    }
+
+    function setSyncStatus(state, text) {
+      const dot = document.getElementById('sync-dot');
+      const label = document.getElementById('sync-text');
+      if (state === 'synced') {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+      } else if (state === 'syncing') {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-[#ff9900] animate-pulse';
+      } else if (state === 'local') {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+      } else {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-red-400';
+      }
+      label.textContent = text;
+      updateCloudStatusUI();
+    }
+
+    function updateCloudStatusUI() {
+      const badge = document.getElementById('cloud-card-badge');
+      const lastEl = document.getElementById('cloud-last-sync');
+      const pendingEl = document.getElementById('cloud-pending-count');
+      const pendingBadge = document.getElementById('t-pending-badge');
+      const modeLabel = document.getElementById('admin-mode-label');
+      const banner = document.getElementById('landing-cloud-banner');
+      const bannerText = document.getElementById('landing-cloud-banner-text');
+
+      if (pendingEl) pendingEl.textContent = String(pendingOps.length);
+      if (lastEl) {
+        lastEl.textContent = lastSyncISO
+          ? new Date(lastSyncISO).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+          : 'Never';
+      }
+      if (pendingBadge) {
+        if (pendingOps.length > 0 && cloudApiUrl) {
+          pendingBadge.textContent = `${pendingOps.length} pending sync`;
+          pendingBadge.classList.remove('hidden');
+        } else {
+          pendingBadge.classList.add('hidden');
+        }
+      }
+
+      if (cloudApiUrl) {
+        if (badge) {
+          badge.textContent = 'Connected (Sheets)';
+          badge.className = 'shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800';
+        }
+        if (modeLabel) {
+          modeLabel.textContent = pendingOps.length > 0
+            ? `Connected to Google Sheets (${pendingOps.length} pending upload).`
+            : 'Live multi-user sync active via Google Sheets.';
+        }
+        if (banner && bannerText) {
+          banner.className = 'max-w-2xl mx-auto rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-900 px-4 py-3 text-xs sm:text-sm flex items-center justify-between gap-3';
+          bannerText.textContent = 'Connected to shared Google Sheets backend — all teachers see live data.';
+        }
+      } else {
+        if (badge) {
+          badge.textContent = 'Local Mode Only';
+          badge.className = 'shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800';
+        }
+        if (modeLabel) {
+          modeLabel.textContent = 'Running in Local Mode — connect a free Google Sheet in Cloud Backend Setup for multi-user sync.';
+        }
+        if (banner && bannerText) {
+          banner.className = 'max-w-2xl mx-auto rounded-2xl border border-amber-200 bg-amber-50 text-amber-900 px-4 py-3 text-xs sm:text-sm flex items-center justify-between gap-3';
+          bannerText.textContent = 'Currently saving on this device only. Open Admin → Cloud Backend Setup to connect a free multi-user Google Sheet.';
+        }
+      }
+    }
+
+    function startLiveClock() {
+      const dEl = document.getElementById('live-date');
+      const tEl = document.getElementById('live-time');
+      const tick = () => {
+        const now = new Date();
+        dEl.textContent = now.toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+        tEl.textContent = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      };
+      tick();
+      setInterval(tick, 1000);
+      document.getElementById('footer-year').textContent = new Date().getFullYear();
+    }
+
+    // ---------- LOCAL STORAGE PERSISTENCE ----------
+    function saveLocalState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          students: studentsList,
+          teachers: teachersList,
+          attendance: attendanceLogs,
+          settings,
+          cloudApiUrl,
+          pendingOps,
+          lastSyncISO
+        }));
+      } catch (e) {
+        console.warn('localStorage save skipped:', e);
+      }
+    }
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.students)) return false;
+        studentsList = parsed.students;
+        teachersList = Array.isArray(parsed.teachers) ? parsed.teachers : [];
+        attendanceLogs = Array.isArray(parsed.attendance) ? parsed.attendance : [];
+        settings = parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : { adminPin: '2026' };
+        if (!settings.adminPin) settings.adminPin = '2026';
+        cloudApiUrl = typeof parsed.cloudApiUrl === 'string' ? parsed.cloudApiUrl : '';
+        pendingOps = Array.isArray(parsed.pendingOps) ? parsed.pendingOps : [];
+        lastSyncISO = parsed.lastSyncISO || null;
+        return true;
+      } catch (e) {
+        console.warn('localStorage load failed:', e);
+        return false;
+      }
+    }
+
+    function seedDefaultData() {
+      const today = getTodayISO();
+      teachersList = [
+        { id: 't_shuvadip', name: 'Shuvadip Ganguli', subject: 'Physics', classes: 'XI, XII', email: 'shuvadip@nexussciencehub.edu.in', pin: '1234' },
+        { id: 't_soumita', name: 'Soumita Sen Ganguli', subject: 'Chemistry', classes: 'IX, X, XI, XII', email: 'soumita@nexussciencehub.edu.in', pin: '1234' }
+      ];
+      studentsList = [
+        { id: 'stu_0601', roll: 'NX-0601', name: 'Riya Karmakar', className: 'VI', batch: 'Foundation', phone: '9832011001' },
+        { id: 'stu_0701', roll: 'NX-0701', name: 'Arjun Mondal', className: 'VII', batch: 'Foundation', phone: '9832011002' },
+        { id: 'stu_0801', roll: 'NX-0801', name: 'Diya Chakraborty', className: 'VIII', batch: 'Foundation', phone: '9832011003' },
+        { id: 'stu_0901', roll: 'NX-0901', name: 'Aarav Chatterjee', className: 'IX', batch: 'CBSE Science', phone: '9832011223' },
+        { id: 'stu_1001', roll: 'NX-1001', name: 'Rohan Mukherjee', className: 'X', batch: 'Board Prep', phone: '9434011998' },
+        { id: 'stu_1101', roll: 'NX-1101', name: 'Subham Das', className: 'XI', batch: 'Physics & Chem', phone: '9732155664' },
+        { id: 'stu_1201', roll: 'NX-1201', name: 'Debjani Roy', className: 'XII', batch: 'NEET/JEE Science', phone: '9800123456' }
+      ];
+      attendanceLogs = [
+        { id: `${today}__stu_1101`, date: today, studentId: 'stu_1101', status: 'P', remark: '', markedBy: 't_shuvadip', teacherName: 'Shuvadip Ganguli', subject: 'Physics', updatedAt: new Date().toISOString() },
+        { id: `${today}__stu_1201`, date: today, studentId: 'stu_1201', status: 'P', remark: '', markedBy: 't_shuvadip', teacherName: 'Shuvadip Ganguli', subject: 'Physics', updatedAt: new Date().toISOString() },
+        { id: `${today}__stu_1001`, date: today, studentId: 'stu_1001', status: 'L', remark: 'Bus delayed', markedBy: 't_soumita', teacherName: 'Soumita Sen Ganguli', subject: 'Chemistry', updatedAt: new Date().toISOString() }
+      ];
+      settings = { adminPin: '2026' };
+      pendingOps = [];
+      saveLocalState();
+    }
+
+    // ---------- CLOUD SYNC QUEUE (GOOGLE SHEETS WEB APP) ----------
+    function queueOp(op) {
+      // Deduplicate same record in queue to keep requests minimal
+      const key = op.table + ':' + (op.id || (op.data && (op.data.id || op.data.key)) || '');
+      pendingOps = pendingOps.filter(existing => {
+        const eKey = existing.table + ':' + (existing.id || (existing.data && (existing.data.id || existing.data.key)) || '');
+        return eKey !== key;
+      });
+      pendingOps.push(op);
+      saveLocalState();
+      updateCloudStatusUI();
+      if (cloudApiUrl) {
+        flushPendingQueue(false);
+      }
+    }
+
+    async function flushPendingQueue(manual = false) {
+      if (!cloudApiUrl) {
+        if (manual) showToast('Saved locally. Connect Google Sheets in Admin → Cloud Setup for multi-user sync.', 'info');
+        return false;
+      }
+      if (pendingOps.length === 0) {
+        if (manual) showToast('Already up to date with Google Sheets.', 'success');
+        return true;
+      }
+      if (isSyncing) return false;
+      isSyncing = true;
+      setSyncStatus('syncing', 'Syncing...');
+      const batch = pendingOps.slice();
+      try {
+        const res = await fetch(cloudApiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'syncBatch', ops: batch })
+        });
+        const data = await res.json();
+        if (!data || !data.ok) throw new Error(data?.error || 'Backend rejected write');
+        pendingOps = pendingOps.slice(batch.length);
+        lastSyncISO = data.serverTime || new Date().toISOString();
+        saveLocalState();
+        setSyncStatus('synced', 'Synced to Sheets');
+        if (manual) showToast(`Synced ${batch.length} change${batch.length === 1 ? '' : 's'} to Google Sheets!`, 'success');
+        return true;
+      } catch (err) {
+        console.error('Cloud push error:', err);
+        setSyncStatus('offline', `Offline (${pendingOps.length} queued)`);
+        if (manual) showToast('Could not reach Google Sheets — changes kept safely offline.', 'error');
+        return false;
+      } finally {
+        isSyncing = false;
+      }
+    }
+
+    async function syncFromCloud(manual = false) {
+      if (!cloudApiUrl) {
+        if (manual) showToast('Connect a Google Sheets Web App URL in Admin → Cloud Backend Setup first.', 'info');
+        setSyncStatus('local', 'Local Mode');
+        return false;
+      }
+      if (isSyncing) return false;
+      // Push local pending edits first so concurrent edits aren't overwritten by stale pulls
+      if (pendingOps.length > 0) {
+        await flushPendingQueue(false);
+      }
+      isSyncing = true;
+      setSyncStatus('syncing', 'Refreshing...');
+      try {
+        const sep = cloudApiUrl.includes('?') ? '&' : '?';
+        const res = await fetch(`${cloudApiUrl}${sep}action=getAll&t=${Date.now()}`, { method: 'GET' });
+        const data = await res.json();
+        if (!data || !data.ok) throw new Error(data?.error || 'Invalid response');
+
+        if (Array.isArray(data.students)) studentsList = data.students;
+        if (Array.isArray(data.teachers)) teachersList = data.teachers;
+        if (Array.isArray(data.attendance)) attendanceLogs = data.attendance;
+        if (data.settings && typeof data.settings === 'object' && data.settings.adminPin) {
+          settings.adminPin = String(data.settings.adminPin);
+        }
+        lastSyncISO = data.serverTime || new Date().toISOString();
+        saveLocalState();
+        setSyncStatus('synced', 'Synced to Sheets');
+        refreshAllUI();
+        if (manual) showToast('Synced latest data from Google Sheets!', 'success');
+        return true;
+      } catch (err) {
+        console.error('Cloud pull error:', err);
+        setSyncStatus('offline', 'Cloud Unreachable');
+        if (manual) showToast('Could not connect to Google Sheets. Check the /exec URL and sharing ("Anyone").', 'error');
+        return false;
+      } finally {
+        isSyncing = false;
+      }
+    }
+
+    async function pushAllLocalToCloud() {
+      const inputUrl = document.getElementById('cloud-api-url').value.trim();
+      if (inputUrl) cloudApiUrl = inputUrl;
+      if (!cloudApiUrl) {
+        showToast('Paste your Google Apps Script /exec URL first.', 'error');
+        return;
+      }
+      if (!cloudApiUrl.startsWith('https://')) {
+        showToast('URL must start with https://', 'error');
+        return;
+      }
+      saveLocalState();
+      setSyncStatus('syncing', 'Uploading all...');
+      try {
+        const res = await fetch(cloudApiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'replaceAll',
+            students: studentsList,
+            teachers: teachersList,
+            attendance: attendanceLogs,
+            settings
+          })
+        });
+        const data = await res.json();
+        if (!data || !data.ok) throw new Error(data?.error || 'Upload failed');
+        pendingOps = [];
+        lastSyncISO = data.serverTime || new Date().toISOString();
+        saveLocalState();
+        startAutoPoll();
+        setSyncStatus('synced', 'Synced to Sheets');
+        showToast('All students, teachers, and logs pushed to Google Sheets!', 'success');
+      } catch (err) {
+        console.error('Push all error:', err);
+        setSyncStatus('offline', 'Upload Failed');
+        showToast('Failed to upload. Confirm script is deployed as Web App with access set to Anyone.', 'error');
+      }
+    }
+
+    function startAutoPoll() {
+      if (pollTimer) clearInterval(pollTimer);
+      if (!cloudApiUrl) return;
+      pollTimer = setInterval(() => {
+        if (document.visibilityState === 'visible' && !isSyncing) {
+          syncFromCloud(false);
+        }
+      }, AUTO_POLL_MS);
+    }
+
+    function stopAutoPoll() {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    }
+
+    // ---------- CLOUD SETUP ACTIONS ----------
+    function handleSyncPillClick() {
+      if (cloudApiUrl) {
+        if (pendingOps.length > 0) flushPendingQueue(true);
+        else syncFromCloud(true);
+      } else if (activeRole === 'admin') {
+        switchAdminTab('cloud');
+      } else {
+        showToast('Running in Local Mode. Log into Admin → Cloud Backend Setup to enable multi-user sync.', 'info');
+      }
+    }
+
+    async function saveAndConnectCloud() {
+      const url = document.getElementById('cloud-api-url').value.trim();
+      if (!url || !url.startsWith('https://')) {
+        showToast('Please paste a valid https:// Google Apps Script /exec URL.', 'error');
+        return;
+      }
+      cloudApiUrl = url;
+      saveLocalState();
+      const ok = await syncFromCloud(true);
+      if (ok) {
+        startAutoPoll();
+        if (studentsList.length === 0 && teachersList.length === 0) {
+          showToast('Sheet is empty — click "Push All Local Data to Sheet" to seed it.', 'info');
+        }
+      }
+    }
+
+    function disconnectCloud() {
+      openConfirmModal('Disconnect Cloud Backend', 'Stop syncing with Google Sheets on this device? Your local data stays intact.', () => {
+        cloudApiUrl = '';
+        stopAutoPoll();
+        document.getElementById('cloud-api-url').value = '';
+        saveLocalState();
+        setSyncStatus('local', 'Local Mode');
+        showToast('Disconnected. Running in Local Mode.', 'info');
+      });
+    }
+
+    function copyTextFallback(text, successMsg) {
+      const finish = () => showToast(successMsg, 'success');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(finish).catch(() => {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand('copy'); } catch (_) {}
+          ta.remove();
+          finish();
+        });
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (_) {}
+        ta.remove();
+        finish();
+      }
+    }
+
+    function copyAppsScriptCode() {
+      copyTextFallback(GOOGLE_APPS_SCRIPT_CODE, 'Copied Google Apps Script (Code.gs)!');
+    }
+
+    function downloadAppsScriptCode() {
+      downloadFile('Code.gs', GOOGLE_APPS_SCRIPT_CODE, 'text/plain;charset=utf-8;');
+      showToast('Downloaded Code.gs', 'success');
+    }
+
+    function copyShareableTeacherLink() {
+      if (!cloudApiUrl) {
+        showToast('Connect a Google Sheets Web App URL first.', 'error');
+        return;
+      }
+      const base = window.location.href.split('?')[0].split('#')[0];
+      const shareUrl = `${base}?api=${encodeURIComponent(cloudApiUrl)}`;
+      copyTextFallback(shareUrl, 'Copied shareable teacher link!');
+    }
+
+    function updateAdminPin() {
+      const newPin = document.getElementById('settings-admin-pin').value.trim();
+      if (newPin.length < 4) {
+        showToast('Admin PIN should be at least 4 characters.', 'error');
+        return;
+      }
+      settings.adminPin = newPin;
+      document.getElementById('settings-admin-pin').value = '';
+      saveLocalState();
+      queueOp({ type: 'upsert', table: 'settings', data: { key: 'adminPin', value: newPin } });
+      showToast('Admin PIN updated!', 'success');
+    }
+
+    // ---------- UI REFRESH ----------
+    function refreshAllUI() {
+      populateTeacherDropdowns();
+      renderAdminDashboard();
+      renderAdminStudents();
+      renderAdminTeachers();
+      populateReportFilters();
+      renderReports();
+      updateBackupStats();
+      updateCloudStatusUI();
+      if (activeRole === 'teacher') {
+        renderTeacherStudentList();
+        renderTeacherRecentSubmissions();
+      }
+    }
+
+    function populateClassDropdowns() {
+      ['a-stu-class-filter', 'rep-class'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.innerHTML = '<option value="ALL">All Classes (VI&ndash;XII)</option>' +
+          CLASSES.map(c => `<option value="${c}">Class ${c}</option>`).join('');
+      });
+
+      ['t-class', 'stu-class'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.innerHTML = CLASSES.map(c => `<option value="${c}">Class ${c}</option>`).join('');
+      });
+    }
+
+    function populateTeacherDropdowns() {
+      const loginSel = document.getElementById('login-teacher-select');
+      const currentLogin = loginSel.value;
+      loginSel.innerHTML = teachersList.length
+        ? teachersList.map(t => `<option value="${escapeHTML(t.id)}">${escapeHTML(t.name)} (${escapeHTML(t.subject)})</option>`).join('')
+        : '<option value="">No teachers found</option>';
+      if ([...loginSel.options].some(o => o.value === currentLogin)) loginSel.value = currentLogin;
+
+      const repTeach = document.getElementById('rep-teacher');
+      const currentRep = repTeach.value;
+      repTeach.innerHTML = '<option value="ALL">All Teachers</option>' +
+        teachersList.map(t => `<option value="${escapeHTML(t.id)}">${escapeHTML(t.name)}</option>`).join('');
+      if ([...repTeach.options].some(o => o.value === currentRep)) repTeach.value = currentRep;
+    }
+
+    function populateReportFilters() {
+      const cls = document.getElementById('rep-class').value;
+      const stuSel = document.getElementById('rep-student');
+      const current = stuSel.value;
+      const filtered = studentsList.filter(s => cls === 'ALL' || s.className === cls);
+      stuSel.innerHTML = '<option value="ALL">All Students</option>' +
+        filtered.map(s => `<option value="${escapeHTML(s.id)}">${escapeHTML(s.roll)} — ${escapeHTML(s.name)}</option>`).join('');
+      if ([...stuSel.options].some(o => o.value === current)) stuSel.value = current;
+      else stuSel.value = 'ALL';
+    }
+
+    // ---------- ROLE LOGIN / LOGOUT ----------
+    function loginAsTeacher() {
+      const teacherId = document.getElementById('login-teacher-select').value;
+      const pin = document.getElementById('login-teacher-pin').value.trim();
+      const teacher = teachersList.find(t => t.id === teacherId);
+      if (!teacher) {
+        showToast('Please select a valid teacher profile.', 'error');
+        return;
+      }
+      if (pin !== String(teacher.pin)) {
+        showToast('Incorrect Teacher PIN. Default is 1234.', 'error');
+        return;
+      }
+      activeRole = 'teacher';
+      activeTeacher = teacher;
+      document.getElementById('login-teacher-pin').value = '';
+      document.getElementById('view-landing').classList.remove('active');
+      document.getElementById('view-admin').classList.remove('active');
+      document.getElementById('view-teacher').classList.add('active');
+      document.getElementById('admin-nav').classList.add('hidden');
+      document.getElementById('btn-header-logout').classList.remove('hidden');
+      document.getElementById('role-badge').textContent = 'Teacher Portal';
+      document.getElementById('teacher-welcome-name').textContent = teacher.name;
+      document.getElementById('teacher-welcome-meta').textContent = `${teacher.subject} • Classes: ${teacher.classes || 'VI–XII'}`;
+      document.getElementById('t-subject').value = teacher.subject || '';
+      document.getElementById('t-date').value = getTodayISO();
+      renderTeacherStudentList();
+      renderTeacherRecentSubmissions();
+      showToast(`Welcome, ${teacher.name}!`, 'success');
+    }
+
+    function loginAsAdmin() {
+      const pin = document.getElementById('login-admin-pin').value.trim();
+      if (pin !== String(settings.adminPin || '2026')) {
+        showToast('Incorrect Admin PIN. Default is 2026.', 'error');
+        return;
+      }
+      activeRole = 'admin';
+      activeTeacher = null;
+      document.getElementById('login-admin-pin').value = '';
+      document.getElementById('view-landing').classList.remove('active');
+      document.getElementById('view-teacher').classList.remove('active');
+      document.getElementById('view-admin').classList.add('active');
+      document.getElementById('admin-nav').classList.remove('hidden');
+      document.getElementById('btn-header-logout').classList.remove('hidden');
+      document.getElementById('role-badge').textContent = 'Admin Portal';
+      document.getElementById('cloud-api-url').value = cloudApiUrl;
+      switchAdminTab('dashboard');
+      showToast('Admin Portal unlocked.', 'success');
+    }
+
+    function logoutToLanding() {
+      activeRole = null;
+      activeTeacher = null;
+      document.getElementById('view-teacher').classList.remove('active');
+      document.getElementById('view-admin').classList.remove('active');
+      document.getElementById('view-landing').classList.add('active');
+      document.getElementById('admin-nav').classList.add('hidden');
+      document.getElementById('btn-header-logout').classList.add('hidden');
+      document.getElementById('role-badge').textContent = 'Portal Login';
+    }
+
+    function switchAdminTab(tabId) {
+      document.querySelectorAll('.admin-tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('#admin-nav .nav-btn').forEach(b => b.classList.remove('active'));
+      const panel = document.getElementById(`admin-tab-${tabId}`);
+      const btn = document.querySelector(`#admin-nav .nav-btn[data-admin-tab="${tabId}"]`);
+      if (panel) panel.classList.add('active');
+      if (btn) btn.classList.add('active');
+      if (tabId === 'dashboard') renderAdminDashboard();
+      if (tabId === 'students') renderAdminStudents();
+      if (tabId === 'teachers') renderAdminTeachers();
+      if (tabId === 'reports') { populateReportFilters(); renderReports(); }
+      if (tabId === 'backup') updateBackupStats();
+      if (tabId === 'cloud') {
+        document.getElementById('cloud-api-url').value = cloudApiUrl;
+        updateCloudStatusUI();
+      }
+    }
+
+    function scrollToRecentSubmissions() {
+      document.getElementById('teacher-recent-section').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    // ---------- TEACHER PORTAL LOGIC ----------
+    function getLog(date, studentId) {
+      return attendanceLogs.find(l => l.date === date && l.studentId === studentId);
+    }
+
+    function renderTeacherStudentList() {
+      const cls = document.getElementById('t-class').value || 'VI';
+      const dateVal = document.getElementById('t-date').value || getTodayISO();
+      const search = document.getElementById('t-search').value.trim().toLowerCase();
+
+      const filtered = studentsList.filter(s => {
+        if (s.className !== cls) return false;
+        if (search && !(String(s.name).toLowerCase().includes(search) || String(s.roll).toLowerCase().includes(search))) return false;
+        return true;
+      }).sort((a, b) => String(a.roll).localeCompare(String(b.roll)));
+
+      document.getElementById('t-summary-pill').textContent = `${filtered.length} student${filtered.length === 1 ? '' : 's'} in Class ${cls}`;
+      const listEl = document.getElementById('t-student-list');
+      const emptyEl = document.getElementById('t-empty-state');
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = '';
+        document.getElementById('t-empty-class').textContent = cls;
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+      emptyEl.classList.add('hidden');
+
+      listEl.innerHTML = filtered.map(stu => {
+        const log = getLog(dateVal, stu.id) || { status: '', remark: '' };
+        const sid = escapeHTML(stu.id);
+        return `
+          <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-col gap-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold px-2 py-0.5 rounded bg-[#062347]/10 text-[#062347]">${escapeHTML(stu.roll)}</span>
+                  <span class="text-xs text-slate-500">${escapeHTML(stu.batch || '')}</span>
+                </div>
+                <div class="text-base font-bold text-[#062347] mt-1">${escapeHTML(stu.name)}</div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-stu-id="${sid}" data-status="P" class="t-status-btn pill-btn w-10 h-10 rounded-xl border text-xs font-extrabold ${log.status === 'P' ? 'active-P' : 'bg-white border-slate-300 text-slate-600'}">P</button>
+                <button type="button" data-stu-id="${sid}" data-status="A" class="t-status-btn pill-btn w-10 h-10 rounded-xl border text-xs font-extrabold ${log.status === 'A' ? 'active-A' : 'bg-white border-slate-300 text-slate-600'}">A</button>
+                <button type="button" data-stu-id="${sid}" data-status="L" class="t-status-btn pill-btn w-10 h-10 rounded-xl border text-xs font-extrabold ${log.status === 'L' ? 'active-L' : 'bg-white border-slate-300 text-slate-600'}">L</button>
+              </div>
+            </div>
+            <input type="text" data-stu-id="${sid}" value="${escapeHTML(log.remark || '')}" placeholder="Optional remark..." class="t-remark-input w-full rounded-xl border border-slate-200 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[#ff5500]" />
+          </div>
+        `;
+      }).join('');
+    }
+
+    function persistAttendanceEntry(studentId, status, remark) {
+      const dateVal = document.getElementById('t-date').value || getTodayISO();
+      const subject = document.getElementById('t-subject').value.trim() || (activeTeacher?.subject || 'General');
+      const docId = `${dateVal}__${studentId}`;
+      const payload = {
+        id: docId,
+        date: dateVal,
+        studentId,
+        status,
+        remark: remark || '',
+        markedBy: activeTeacher?.id || 'admin',
+        teacherName: activeTeacher?.name || 'Admin',
+        subject,
+        updatedAt: new Date().toISOString()
+      };
+
+      const idx = attendanceLogs.findIndex(l => l.id === docId);
+      if (idx !== -1) attendanceLogs[idx] = payload;
+      else attendanceLogs.push(payload);
+
+      saveLocalState();
+      queueOp({ type: 'upsert', table: 'attendance', data: payload });
+      renderTeacherStudentList();
+      renderTeacherRecentSubmissions();
+      renderAdminDashboard();
+    }
+
+    function teacherBulkMark(status) {
+      const cls = document.getElementById('t-class').value || 'VI';
+      const dateVal = document.getElementById('t-date').value || getTodayISO();
+      const list = studentsList.filter(s => s.className === cls);
+      if (list.length === 0) {
+        showToast(`No students in Class ${cls}.`, 'info');
+        return;
+      }
+      const subject = document.getElementById('t-subject').value.trim() || (activeTeacher?.subject || 'General');
+      const nowISO = new Date().toISOString();
+      list.forEach(stu => {
+        const existing = getLog(dateVal, stu.id);
+        const docId = `${dateVal}__${stu.id}`;
+        const payload = {
+          id: docId,
+          date: dateVal,
+          studentId: stu.id,
+          status,
+          remark: existing?.remark || '',
+          markedBy: activeTeacher?.id || 'admin',
+          teacherName: activeTeacher?.name || 'Admin',
+          subject,
+          updatedAt: nowISO
+        };
+        const idx = attendanceLogs.findIndex(l => l.id === docId);
+        if (idx !== -1) attendanceLogs[idx] = payload;
+        else attendanceLogs.push(payload);
+        queueOp({ type: 'upsert', table: 'attendance', data: payload });
+      });
+      saveLocalState();
+      renderTeacherStudentList();
+      renderTeacherRecentSubmissions();
+      renderAdminDashboard();
+      showToast(`Marked all ${list.length} students in Class ${cls} as ${status === 'P' ? 'Present' : 'Absent'}.`, 'info');
+    }
+
+    async function teacherSaveAllToCloud() {
+      saveLocalState();
+      if (!cloudApiUrl) {
+        showToast('Saved locally on this device. Admin can connect Google Sheets for multi-user cloud sync.', 'info');
+        return;
+      }
+      await flushPendingQueue(true);
+    }
+
+    function renderTeacherRecentSubmissions() {
+      const tbody = document.getElementById('t-recent-tbody');
+      const empty = document.getElementById('t-recent-empty');
+      const myLogs = attendanceLogs
+        .filter(l => activeTeacher && l.markedBy === activeTeacher.id)
+        .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))
+        .slice(0, 20);
+
+      if (myLogs.length === 0) {
+        tbody.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+      tbody.innerHTML = myLogs.map(log => {
+        const stu = studentsList.find(s => s.id === log.studentId);
+        const badge = log.status === 'P' ? 'bg-emerald-100 text-emerald-700' : log.status === 'A' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800';
+        const timeStr = log.updatedAt ? new Date(log.updatedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '';
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3 font-medium whitespace-nowrap">${escapeHTML(log.date)}</td>
+            <td class="py-2.5 px-3 font-semibold text-[#062347]">${escapeHTML(stu?.name || log.studentId)}</td>
+            <td class="py-2.5 px-3">Class ${escapeHTML(stu?.className || '-')}</td>
+            <td class="py-2.5 px-3 text-slate-600">${escapeHTML(log.subject || '-')}</td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full font-bold ${badge}">${log.status === 'P' ? 'Present' : log.status === 'A' ? 'Absent' : 'Late'}</span></td>
+            <td class="py-2.5 px-3 text-slate-500 whitespace-nowrap">${timeStr}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // ---------- ADMIN DASHBOARD ----------
+    function renderAdminDashboard() {
+      const today = getTodayISO();
+      document.getElementById('admin-today-label').textContent = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
+
+      const todayLogs = attendanceLogs.filter(l => l.date === today);
+      const present = todayLogs.filter(l => l.status === 'P' || l.status === 'L').length;
+      const absent = todayLogs.filter(l => l.status === 'A').length;
+      const pct = todayLogs.length > 0 ? Math.round((present / todayLogs.length) * 100) : 0;
+
+      let lowAlerts = 0;
+      studentsList.forEach(stu => {
+        const logs = attendanceLogs.filter(l => l.studentId === stu.id);
+        if (logs.length === 0) return;
+        const att = logs.filter(l => l.status === 'P' || l.status === 'L').length;
+        if ((att / logs.length) * 100 < 75) lowAlerts++;
+      });
+
+      document.getElementById('kpi-total-students').textContent = studentsList.length;
+      document.getElementById('kpi-today-pct').textContent = `${pct}%`;
+      document.getElementById('kpi-today-pct-note').textContent = `${todayLogs.length} marked today`;
+      document.getElementById('kpi-absent-today').textContent = absent;
+      document.getElementById('kpi-total-teachers').textContent = teachersList.length;
+      document.getElementById('kpi-low-alerts').textContent = lowAlerts;
+
+      const grid = document.getElementById('admin-class-grid');
+      grid.innerHTML = CLASSES.map(cls => {
+        const list = studentsList.filter(s => s.className === cls);
+        const ids = new Set(list.map(s => s.id));
+        const clsLogs = todayLogs.filter(l => ids.has(l.studentId));
+        const p = clsLogs.filter(l => l.status === 'P').length;
+        const a = clsLogs.filter(l => l.status === 'A').length;
+        const l = clsLogs.filter(l => l.status === 'L').length;
+        const cPct = clsLogs.length > 0 ? Math.round(((p + l) / clsLogs.length) * 100) : 0;
+        return `
+          <button type="button" data-jump-class="${cls}" class="class-jump-card text-left bg-slate-50 hover:bg-blue-50/70 border border-slate-200 hover:border-[#ff5500] rounded-xl p-4 transition">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-extrabold text-[#062347]">Class ${cls}</span>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#062347]/10 text-[#062347]">${list.length} std</span>
+            </div>
+            <div class="mt-2.5 w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+              <div class="h-full bg-[#ff5500]" style="width: ${cPct}%"></div>
+            </div>
+            <div class="mt-2 flex items-center justify-between text-[11px] text-slate-600">
+              <span>P: <strong class="text-emerald-700">${p}</strong> &bull; A: <strong class="text-red-600">${a}</strong> &bull; L: <strong class="text-amber-600">${l}</strong></span>
+              <span class="font-bold">${clsLogs.length ? cPct + '%' : '—'}</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    // ---------- ADMIN STUDENT DIRECTORY ----------
+    function renderAdminStudents() {
+      const search = document.getElementById('a-stu-search').value.trim().toLowerCase();
+      const cls = document.getElementById('a-stu-class-filter').value;
+      const list = studentsList.filter(s => {
+        if (cls !== 'ALL' && s.className !== cls) return false;
+        if (search && !`${s.roll} ${s.name} ${s.batch || ''} ${s.phone || ''}`.toLowerCase().includes(search)) return false;
+        return true;
+      }).sort((a, b) => String(a.roll).localeCompare(String(b.roll)));
+
+      const tbody = document.getElementById('a-stu-tbody');
+      const empty = document.getElementById('a-stu-empty');
+      if (list.length === 0) {
+        tbody.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+      tbody.innerHTML = list.map(s => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-3 px-4 font-bold text-[#062347] whitespace-nowrap">${escapeHTML(s.roll)}</td>
+          <td class="py-3 px-4 font-semibold text-slate-800">${escapeHTML(s.name)}</td>
+          <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-md text-xs font-bold bg-[#062347]/10 text-[#062347]">Class ${escapeHTML(s.className)}</span></td>
+          <td class="py-3 px-4 text-xs text-slate-600">${escapeHTML(s.batch || '—')}</td>
+          <td class="py-3 px-4 text-xs text-slate-600 tabular-nums">${escapeHTML(s.phone || '—')}</td>
+          <td class="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
+            <button type="button" data-edit-stu="${escapeHTML(s.id)}" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-100 text-[#062347] text-xs font-semibold">Edit</button>
+            <button type="button" data-del-stu="${escapeHTML(s.id)}" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold">Delete</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function openStudentModal(id = '') {
+      const stu = id ? studentsList.find(s => s.id === id) : null;
+      document.getElementById('student-modal-title').textContent = stu ? 'Edit Student' : 'Add New Student';
+      document.getElementById('stu-id').value = stu ? stu.id : '';
+      document.getElementById('stu-roll').value = stu ? stu.roll : '';
+      document.getElementById('stu-name').value = stu ? stu.name : '';
+      document.getElementById('stu-class').value = stu ? stu.className : 'IX';
+      document.getElementById('stu-batch').value = stu ? (stu.batch || '') : '';
+      document.getElementById('stu-phone').value = stu ? (stu.phone || '') : '';
+      document.getElementById('student-modal').classList.remove('hidden');
+    }
+    function closeStudentModal() { document.getElementById('student-modal').classList.add('hidden'); }
+
+    function deleteStudent(id) {
+      const stu = studentsList.find(s => s.id === id);
+      if (!stu) return;
+      openConfirmModal('Delete Student', `Delete "${stu.name}" (${stu.roll}) from the directory?`, () => {
+        studentsList = studentsList.filter(s => s.id !== id);
+        saveLocalState();
+        queueOp({ type: 'delete', table: 'students', id });
+        refreshAllUI();
+        showToast(`Deleted ${stu.name}.`, 'info');
+      });
+    }
+
+    // ---------- ADMIN MANAGE TEACHERS ----------
+    function renderAdminTeachers() {
+      const tbody = document.getElementById('a-teach-tbody');
+      const empty = document.getElementById('a-teach-empty');
+      if (teachersList.length === 0) {
+        tbody.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+      tbody.innerHTML = teachersList.map(t => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-3 px-4 font-bold text-[#062347]">${escapeHTML(t.name)}</td>
+          <td class="py-3 px-4 text-xs font-semibold text-slate-700">${escapeHTML(t.subject)}</td>
+          <td class="py-3 px-4 text-xs text-slate-600">${escapeHTML(t.classes || 'VI–XII')}</td>
+          <td class="py-3 px-4 text-xs text-slate-600">${escapeHTML(t.email || '—')}</td>
+          <td class="py-3 px-4 text-xs font-bold text-slate-700 tabular-nums">${escapeHTML(t.pin)}</td>
+          <td class="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
+            <button type="button" data-edit-teach="${escapeHTML(t.id)}" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-100 text-[#062347] text-xs font-semibold">Edit</button>
+            <button type="button" data-del-teach="${escapeHTML(t.id)}" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold">Remove</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function openTeacherModal(id = '') {
+      const t = id ? teachersList.find(x => x.id === id) : null;
+      document.getElementById('teacher-modal-title').textContent = t ? 'Edit Teacher' : 'Add Teacher';
+      document.getElementById('teach-id').value = t ? t.id : '';
+      document.getElementById('teach-name').value = t ? t.name : '';
+      document.getElementById('teach-subject').value = t ? t.subject : '';
+      document.getElementById('teach-pin').value = t ? t.pin : '1234';
+      document.getElementById('teach-email').value = t ? (t.email || '') : '';
+      document.getElementById('teach-classes').value = t ? (t.classes || '') : 'VI, VII, VIII, IX, X, XI, XII';
+      document.getElementById('teacher-modal').classList.remove('hidden');
+    }
+    function closeTeacherModal() { document.getElementById('teacher-modal').classList.add('hidden'); }
+
+    function deleteTeacher(id) {
+      const t = teachersList.find(x => x.id === id);
+      if (!t) return;
+      openConfirmModal('Remove Teacher', `Revoke access for "${t.name}"?`, () => {
+        teachersList = teachersList.filter(x => x.id !== id);
+        saveLocalState();
+        queueOp({ type: 'delete', table: 'teachers', id });
+        refreshAllUI();
+        showToast(`Removed ${t.name}.`, 'info');
+      });
+    }
+
+    // ---------- REPORTS & A4 PRINT ----------
+    function getReportRows() {
+      const cls = document.getElementById('rep-class').value;
+      const stuFilter = document.getElementById('rep-student').value;
+      const teachFilter = document.getElementById('rep-teacher').value;
+      const from = document.getElementById('rep-from').value;
+      const to = document.getElementById('rep-to').value;
+
+      const list = studentsList.filter(s => {
+        if (cls !== 'ALL' && s.className !== cls) return false;
+        if (stuFilter !== 'ALL' && s.id !== stuFilter) return false;
+        return true;
+      }).sort((a, b) => String(a.roll).localeCompare(String(b.roll)));
+
+      const filteredLogs = attendanceLogs.filter(l => {
+        if (teachFilter !== 'ALL' && l.markedBy !== teachFilter) return false;
+        if (from && l.date < from) return false;
+        if (to && l.date > to) return false;
+        return true;
+      });
+
+      return list.map(stu => {
+        const logs = filteredLogs.filter(l => l.studentId === stu.id);
+        const held = logs.length;
+        const p = logs.filter(l => l.status === 'P').length;
+        const a = logs.filter(l => l.status === 'A').length;
+        const l = logs.filter(l => l.status === 'L').length;
+        const pct = held > 0 ? Math.round(((p + l) / held) * 100) : 0;
+        return { stu, held, p, a, l, pct };
+      });
+    }
+
+    function renderReports() {
+      const rows = getReportRows();
+      const tbody = document.getElementById('rep-tbody');
+      const empty = document.getElementById('rep-empty');
+      if (rows.length === 0) {
+        tbody.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+      tbody.innerHTML = rows.map(({ stu, held, p, a, l, pct }) => {
+        const isLow = held > 0 && pct < 75;
+        const badge = held === 0 ? 'bg-slate-100 text-slate-500' : isLow ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700';
+        return `
+          <tr class="${isLow ? 'bg-red-50/50' : 'hover:bg-slate-50'}">
+            <td class="py-3 px-4 font-bold text-[#062347] whitespace-nowrap">${escapeHTML(stu.roll)}</td>
+            <td class="py-3 px-4 font-semibold text-slate-800">${escapeHTML(stu.name)}</td>
+            <td class="py-3 px-4 text-xs font-semibold text-slate-600">Class ${escapeHTML(stu.className)}</td>
+            <td class="py-3 px-4 text-center font-semibold tabular-nums">${held}</td>
+            <td class="py-3 px-4 text-center font-semibold text-emerald-700 tabular-nums">${p}</td>
+            <td class="py-3 px-4 text-center font-semibold text-red-600 tabular-nums">${a}</td>
+            <td class="py-3 px-4 text-center font-semibold text-amber-600 tabular-nums">${l}</td>
+            <td class="py-3 px-4 text-right whitespace-nowrap"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${badge}">${held === 0 ? 'No Data' : `${pct}%${isLow ? ' (Low)' : ''}`}</span></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function printA4Report() {
+      document.getElementById('print-date-stamp').textContent = new Date().toLocaleString('en-IN');
+      const cls = document.getElementById('rep-class').value;
+      const from = document.getElementById('rep-from').value || 'Beginning';
+      const to = document.getElementById('rep-to').value || 'Today';
+      document.getElementById('print-filter-summary').textContent = `Class: ${cls} | Range: ${from} to ${to}`;
+      window.print();
+    }
+
+    // ---------- EXPORT & BACKUP ----------
+    function updateBackupStats() {
+      document.getElementById('bk-students').textContent = studentsList.length;
+      document.getElementById('bk-teachers').textContent = teachersList.length;
+      document.getElementById('bk-records').textContent = attendanceLogs.length;
+    }
+
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportCSVReport() {
+      const rows = getReportRows();
+      const header = ['Roll No', 'Student Name', 'Class', 'Batch', 'Guardian Phone', 'Classes Held', 'Present', 'Absent', 'Late', 'Attendance %'];
+      const lines = [header.join(',')];
+      rows.forEach(({ stu, held, p, a, l, pct }) => {
+        lines.push([stu.roll, stu.name, stu.className, stu.batch || '', stu.phone || '', held, p, a, l, held ? `${pct}%` : 'No Data']
+          .map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+      });
+      const filename = `nexus_attendance_report_${getTodayISO()}.csv`;
+      downloadFile(filename, lines.join('\r\n'), 'text/csv;charset=utf-8;');
+      showToast(`Exported ${filename}`, 'success');
+    }
+
+    function exportJSONBackup() {
+      const payload = { students: studentsList, teachers: teachersList, attendance: attendanceLogs, settings, exportedAt: new Date().toISOString() };
+      const filename = `nexus_backup_${getTodayISO()}.json`;
+      downloadFile(filename, JSON.stringify(payload, null, 2), 'application/json');
+      showToast(`Exported ${filename}`, 'success');
+    }
+
+    function confirmResetLocal() {
+      openConfirmModal('Reset Demo Data', 'Replace local data with default NEXUS demo students and teachers? (Does not erase Google Sheets.)', () => {
+        seedDefaultData();
+        refreshAllUI();
+        showToast('Local demo data restored.', 'info');
+      });
+    }
+
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirm-modal-title').textContent = title;
+      document.getElementById('confirm-modal-message').textContent = message;
+      confirmCallback = onConfirm;
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+    function closeConfirmModal() {
+      document.getElementById('confirm-modal').classList.add('hidden');
+      confirmCallback = null;
+    }
+
+    // ---------- EVENT DELEGATION & INIT ----------
+    document.addEventListener('DOMContentLoaded', () => {
+      startLiveClock();
+      populateClassDropdowns();
+      document.getElementById('t-date').value = getTodayISO();
+      document.getElementById('gas-code-preview').textContent = GOOGLE_APPS_SCRIPT_CODE;
+
+      // Load local data or seed fresh defaults
+      const loaded = loadLocalState();
+      if (!loaded) {
+        seedDefaultData();
+      }
+
+      // Check URL parameter ?api=<url> (from shared teacher link) or hardcoded default
+      const params = new URLSearchParams(window.location.search);
+      const urlParamApi = params.get('api');
+      if (urlParamApi && urlParamApi.startsWith('https://')) {
+        cloudApiUrl = urlParamApi;
+        saveLocalState();
+      } else if (!cloudApiUrl && DEFAULT_CLOUD_API_URL) {
+        cloudApiUrl = DEFAULT_CLOUD_API_URL;
+      }
+
+      document.getElementById('cloud-api-url').value = cloudApiUrl;
+
+      // Admin nav tabs
+      document.querySelectorAll('#admin-nav .nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchAdminTab(btn.dataset.adminTab));
+      });
+
+      // Enter key on PIN inputs
+      document.getElementById('login-teacher-pin').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') loginAsTeacher();
+      });
+      document.getElementById('login-admin-pin').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') loginAsAdmin();
+      });
+
+      // Teacher filters
+      document.getElementById('t-class').addEventListener('change', renderTeacherStudentList);
+      document.getElementById('t-date').addEventListener('change', renderTeacherStudentList);
+      document.getElementById('t-search').addEventListener('input', renderTeacherStudentList);
+
+      // Delegated clicks for Teacher P/A/L pills
+      document.getElementById('t-student-list').addEventListener('click', (e) => {
+        const btn = e.target.closest('.t-status-btn');
+        if (!btn) return;
+        const stuId = btn.dataset.stuId;
+        const status = btn.dataset.status;
+        const dateVal = document.getElementById('t-date').value || getTodayISO();
+        const existing = getLog(dateVal, stuId);
+        persistAttendanceEntry(stuId, status, existing?.remark || '');
+      });
+      document.getElementById('t-student-list').addEventListener('change', (e) => {
+        const inp = e.target.closest('.t-remark-input');
+        if (!inp) return;
+        const stuId = inp.dataset.stuId;
+        const dateVal = document.getElementById('t-date').value || getTodayISO();
+        const existing = getLog(dateVal, stuId);
+        persistAttendanceEntry(stuId, existing?.status || 'P', inp.value.trim());
+      });
+
+      // Delegated clicks for Admin class jump cards
+      document.getElementById('admin-class-grid').addEventListener('click', (e) => {
+        const card = e.target.closest('.class-jump-card');
+        if (!card) return;
+        document.getElementById('rep-class').value = card.dataset.jumpClass;
+        switchAdminTab('reports');
+      });
+
+      // Delegated clicks for Student table edit/delete
+      document.getElementById('a-stu-tbody').addEventListener('click', (e) => {
+        const editBtn = e.target.closest('[data-edit-stu]');
+        if (editBtn) { openStudentModal(editBtn.dataset.editStu); return; }
+        const delBtn = e.target.closest('[data-del-stu]');
+        if (delBtn) { deleteStudent(delBtn.dataset.delStu); }
+      });
+
+      // Delegated clicks for Teacher table edit/delete
+      document.getElementById('a-teach-tbody').addEventListener('click', (e) => {
+        const editBtn = e.target.closest('[data-edit-teach]');
+        if (editBtn) { openTeacherModal(editBtn.dataset.editTeach); return; }
+        const delBtn = e.target.closest('[data-del-teach]');
+        if (delBtn) { deleteTeacher(delBtn.dataset.delTeach); }
+      });
+
+      // Admin filters
+      document.getElementById('a-stu-search').addEventListener('input', renderAdminStudents);
+      document.getElementById('a-stu-class-filter').addEventListener('change', renderAdminStudents);
+      document.getElementById('rep-class').addEventListener('change', () => { populateReportFilters(); renderReports(); });
+      document.getElementById('rep-student').addEventListener('change', renderReports);
+      document.getElementById('rep-teacher').addEventListener('change', renderReports);
+      document.getElementById('rep-from').addEventListener('change', renderReports);
+      document.getElementById('rep-to').addEventListener('change', renderReports);
+
+      // Confirm modal
+      document.getElementById('confirm-modal-btn').addEventListener('click', async () => {
+        if (typeof confirmCallback === 'function') await confirmCallback();
+        closeConfirmModal();
+      });
+
+      // Student form submit
+      document.getElementById('student-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('stu-id').value || `stu_${Date.now()}`;
+        const data = {
+          id,
+          roll: document.getElementById('stu-roll').value.trim(),
+          name: document.getElementById('stu-name').value.trim(),
+          className: document.getElementById('stu-class').value,
+          batch: document.getElementById('stu-batch').value.trim(),
+          phone: document.getElementById('stu-phone').value.trim()
+        };
+        const idx = studentsList.findIndex(s => s.id === id);
+        if (idx !== -1) studentsList[idx] = data;
+        else studentsList.push(data);
+        saveLocalState();
+        queueOp({ type: 'upsert', table: 'students', data });
+        closeStudentModal();
+        refreshAllUI();
+        showToast(`Saved ${data.name}.`, 'success');
+      });
+
+      // Teacher form submit
+      document.getElementById('teacher-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('teach-id').value || `t_${Date.now()}`;
+        const data = {
+          id,
+          name: document.getElementById('teach-name').value.trim(),
+          subject: document.getElementById('teach-subject').value.trim(),
+          pin: document.getElementById('teach-pin').value.trim() || '1234',
+          email: document.getElementById('teach-email').value.trim(),
+          classes: document.getElementById('teach-classes').value.trim() || 'VI–XII'
+        };
+        const idx = teachersList.findIndex(t => t.id === id);
+        if (idx !== -1) teachersList[idx] = data;
+        else teachersList.push(data);
+        saveLocalState();
+        queueOp({ type: 'upsert', table: 'teachers', data });
+        closeTeacherModal();
+        refreshAllUI();
+        showToast(`Saved teacher ${data.name}.`, 'success');
+      });
+
+      // JSON Restore import
+      document.getElementById('import-json-input').addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            if (!Array.isArray(parsed.students)) throw new Error('Invalid');
+            openConfirmModal('Restore Backup', `Restore ${parsed.students.length} students and records?`, async () => {
+              studentsList = parsed.students || [];
+              if (Array.isArray(parsed.teachers)) teachersList = parsed.teachers;
+              if (Array.isArray(parsed.attendance)) attendanceLogs = parsed.attendance;
+              if (parsed.settings && parsed.settings.adminPin) settings.adminPin = String(parsed.settings.adminPin);
+              saveLocalState();
+              refreshAllUI();
+              if (cloudApiUrl) {
+                await pushAllLocalToCloud();
+              } else {
+                showToast('Backup restored locally!', 'success');
+              }
+            });
+          } catch {
+            showToast('Invalid JSON backup file.', 'error');
+          }
+          e.target.value = '';
+        };
+        reader.readAsText(file);
+      });
+
+      // Initial render + cloud check
+      refreshAllUI();
+      if (cloudApiUrl) {
+        syncFromCloud(false);
+        startAutoPoll();
+      } else {
+        setSyncStatus('local', 'Local Mode');
+      }
+    });
+    // ---------- PWA INSTALL & SERVICE WORKER ----------
+    let deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const btn = document.getElementById('btn-install-app');
+      if (btn) btn.classList.remove('hidden');
+    });
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      const btn = document.getElementById('btn-install-app');
+      if (btn) btn.classList.add('hidden');
+      showToast('NEXUS Attend app installed!', 'success');
+    });
+    async function installPWA() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      const btn = document.getElementById('btn-install-app');
+      if (btn) btn.classList.add('hidden');
+    }
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
